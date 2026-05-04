@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gavel Club Scheduler</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, -apple-system, sans-serif; background: #f5f5f0; color: #1a1a1a; min-height: 100vh; padding: 2rem 1rem; }
+  .container { max-width: 720px; margin: 0 auto; }
+  h1 { font-size: 22px; font-weight: 600; margin-bottom: 0.25rem; }
+  .subtitle { font-size: 14px; color: #666; margin-bottom: 1.5rem; }
+  h3 { font-size: 12px; font-weight: 600; color: #888; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 12px; }
+  .card { background: #fff; border: 1px solid #e5e5e0; border-radius: 12px; padding: 1.25rem; margin-bottom: 1rem; }
+  label { font-size: 13px; color: #555; display: block; margin-bottom: 4px; }
+  input[type=text], input[type=number], input[type=date], select {
+    width: 100%; font-size: 14px; padding: 7px 10px; border: 1px solid #ddd;
+    border-radius: 8px; background: #fff; color: #1a1a1a; outline: none;
+  }
+  input:focus, select:focus { border-color: #999; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  .field { margin-bottom: 12px; }
+  .field:last-child { margin-bottom: 0; }
+  .tag-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .tag { display: inline-flex; align-items: center; gap: 5px; background: #f0f0eb; border: 1px solid #e0e0da; border-radius: 20px; padding: 3px 10px; font-size: 13px; }
+  .tag button { background: none; border: none; cursor: pointer; color: #999; font-size: 15px; padding: 0; line-height: 1; }
+  .tag button:hover { color: #e53935; }
+  .add-row { display: flex; gap: 8px; margin-top: 8px; }
+  .add-row input { flex: 1; }
+  .add-row button, button.sm { font-size: 13px; padding: 7px 14px; border: 1px solid #ddd; border-radius: 8px; background: #fff; cursor: pointer; color: #1a1a1a; white-space: nowrap; }
+  .add-row button:hover, button.sm:hover { background: #f5f5f0; }
+  .names-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin-top: 8px; }
+  .name-wrap { position: relative; }
+  .name-idx { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 11px; color: #bbb; pointer-events: none; }
+  .name-wrap input { padding-left: 28px; }
+  .sibling-pair { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 8px 10px; background: #f9f9f6; border-radius: 8px; border: 1px solid #e5e5e0; font-size: 13px; }
+  .sibling-pair select { width: auto; flex: 1; font-size: 13px; }
+  .sibling-pair span { color: #888; font-size: 12px; }
+  .sibling-pair .rm { background: none; border: none; cursor: pointer; color: #bbb; font-size: 17px; padding: 0 2px; }
+  .sibling-pair .rm:hover { color: #e53935; }
+  .cal-nav { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .cal-nav button { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 3px 12px; cursor: pointer; font-size: 13px; }
+  .cal-nav span { flex: 1; text-align: center; font-size: 13px; font-weight: 600; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+  .cal-hdr { font-size: 11px; color: #aaa; text-align: center; padding: 3px; }
+  .cal-day { font-size: 12px; text-align: center; padding: 5px 2px; border-radius: 5px; cursor: pointer; border: 1px solid transparent; color: #1a1a1a; }
+  .cal-day:hover { background: #f0f0eb; }
+  .cal-day.holiday { background: #fde8e8; color: #c62828; border-color: #f5c6c6; }
+  .cal-day.empty { cursor: default; }
+  .holiday-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .info { font-size: 13px; color: #888; margin-bottom: 10px; }
+  .error { font-size: 13px; color: #c62828; margin-top: 8px; padding: 8px 12px; background: #fde8e8; border-radius: 8px; display: none; }
+  .generate-btn { width: 100%; padding: 12px; font-size: 15px; font-weight: 600; background: #1a1a1a; color: #fff; border: none; border-radius: 10px; cursor: pointer; margin-top: 0.5rem; }
+  .generate-btn:hover { background: #333; }
+  .output { margin-top: 1.5rem; display: none; }
+  .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 1rem; }
+  .stat { background: #fff; border: 1px solid #e5e5e0; border-radius: 10px; padding: 12px; }
+  .stat-label { font-size: 12px; color: #888; margin-bottom: 4px; }
+  .stat-val { font-size: 22px; font-weight: 600; }
+  .stat-sub { font-size: 12px; color: #888; margin-top: 2px; }
+  .section-title { font-size: 14px; font-weight: 600; margin: 1.25rem 0 8px; }
+  .table-wrap { overflow-x: auto; margin-bottom: 10px; }
+  table { border-collapse: collapse; font-size: 12px; min-width: 100%; }
+  th, td { border: 1px solid #e5e5e0; padding: 5px 9px; text-align: left; white-space: nowrap; }
+  th { background: #f5f5f0; font-weight: 600; font-size: 11px; }
+  .dl-btn { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; padding: 7px 16px; border: 1px solid #ddd; border-radius: 8px; background: #fff; cursor: pointer; color: #1a1a1a; margin-top: 6px; }
+  .dl-btn:hover { background: #f5f5f0; }
+  @media (max-width: 500px) { .row2, .row3 { grid-template-columns: 1fr; } .stat-grid { grid-template-columns: 1fr 1fr; } }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Gavel club scheduler</h1>
+  <p class="subtitle">Configure your club settings and generate a fair role schedule.</p>
+
+  <!-- Club settings -->
+  <div class="card">
+    <h3>Club settings</h3>
+    <div class="row3">
+      <div class="field">
+        <label>Club day</label>
+        <select id="club-day"><option value="sat">Saturday</option><option value="sun">Sunday</option></select>
+      </div>
+      <div class="field">
+        <label>Start date</label>
+        <input type="date" id="start-date" value="2026-09-12">
+      </div>
+      <div class="field">
+        <label>End date</label>
+        <input type="date" id="end-date" value="2027-06-19">
+      </div>
+    </div>
+    <div class="row2">
+      <div class="field">
+        <label>Speaker slots per meeting</label>
+        <input type="number" id="speaker-slots" value="3" min="1" max="10">
+      </div>
+      <div class="field">
+        <label>Evaluator slots per meeting</label>
+        <input type="number" id="evaluator-slots" value="3" min="1" max="10">
+      </div>
+    </div>
+  </div>
+
+  <!-- Singleton roles -->
+  <div class="card">
+    <h3>Singleton roles</h3>
+    <div class="tag-row" id="roles-tags"></div>
+    <div class="add-row">
+      <input type="text" id="role-input" placeholder="Add a role...">
+      <button onclick="addRole()">Add</button>
+    </div>
+  </div>
+
+  <!-- Members -->
+  <div class="card">
+    <h3>Members</h3>
+    <div class="field">
+      <label>Number of members</label>
+      <input type="number" id="people-count" value="15" min="1" max="50" oninput="updateNames()">
+    </div>
+    <div class="names-grid" id="names-grid"></div>
+  </div>
+
+  <!-- Siblings -->
+  <div class="card">
+    <h3>Sibling pairs</h3>
+    <p class="info">Siblings will never be scheduled as speakers on the same day.</p>
+    <div id="siblings-list"></div>
+    <button class="sm" onclick="addSiblingPair()" style="margin-top:10px">+ Add sibling pair</button>
+  </div>
+
+  <!-- Holidays -->
+  <div class="card">
+    <h3>Holidays to skip</h3>
+    <p class="info">Click any date to mark it as a holiday. Click again to remove.</p>
+    <div class="cal-nav">
+      <button onclick="prevMonth()">&#8592;</button>
+      <span id="cal-title"></span>
+      <button onclick="nextMonth()">&#8594;</button>
+    </div>
+    <div class="cal-grid" id="cal-grid"></div>
+    <div class="holiday-list" id="holiday-list"></div>
+  </div>
+
+  <button class="generate-btn" onclick="generate()">Generate schedule</button>
+  <div id="error" class="error"></div>
+
+  <div class="output" id="output">
+    <div class="stat-grid" id="stats"></div>
+    <div class="section-title">Schedule (roles × dates)</div>
+    <div class="table-wrap" id="sched-table"></div>
+    <button class="dl-btn" onclick="downloadCSV('schedule')">&#8595; Download schedule CSV</button>
+    <div class="section-title" style="margin-top:1.25rem">Role counts per member</div>
+    <div class="table-wrap" id="counts-table"></div>
+    <button class="dl-btn" onclick="downloadCSV('counts')">&#8595; Download counts CSV</button>
+  </div>
+</div>
+
+<script>
+const DEFAULT_ROLES = ["Toastmaster","Table Topics Master","General Evaluator","Grammarian","Ah-Counter","Timer"];
+const DEFAULT_HOLIDAYS = ["2026-11-28","2026-12-19","2026-12-26","2027-01-02","2027-01-16","2027-02-13","2027-03-27","2027-04-03","2027-05-29"];
+
+let roles = [...DEFAULT_ROLES];
+let holidays = new Set(DEFAULT_HOLIDAYS);
+let calYear = 2026, calMonth = 8;
+let siblingPairs = [];
+let lastScheduleData = null;
+
+function parseLocalDate(str) {
+  const [y,m,d] = str.split('-').map(Number);
+  return new Date(y, m-1, d);
+}
+function formatDate(d) {
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+// Roles
+function renderRoles() {
+  document.getElementById('roles-tags').innerHTML = roles.map((r,i) =>
+    `<span class="tag">${r}<button onclick="removeRole(${i})">&#215;</button></span>`).join('');
+}
+function addRole() {
+  const inp = document.getElementById('role-input');
+  const v = inp.value.trim();
+  if (v && !roles.includes(v)) { roles.push(v); renderRoles(); }
+  inp.value = '';
+}
+function removeRole(i) { roles.splice(i,1); renderRoles(); }
+document.getElementById('role-input').addEventListener('keydown', e => { if(e.key==='Enter') addRole(); });
+
+// Names
+function defaultName(i) { return `Student ${i+1}`; }
+function updateNames() {
+  const n = parseInt(document.getElementById('people-count').value) || 1;
+  const grid = document.getElementById('names-grid');
+  const existing = [...grid.querySelectorAll('input')].map(x => x.value);
+  grid.innerHTML = '';
+  for (let i=0; i<n; i++) {
+    const val = (existing[i] !== undefined && existing[i] !== '') ? existing[i] : defaultName(i);
+    const wrap = document.createElement('div');
+    wrap.className = 'name-wrap';
+    wrap.innerHTML = `<span class="name-idx">${i+1}</span><input type="text" value="${val}" placeholder="${defaultName(i)}" oninput="renderSiblings()">`;
+    grid.appendChild(wrap);
+  }
+  renderSiblings();
+}
+function getNames() {
+  return [...document.querySelectorAll('#names-grid input')].map((x,i) => x.value.trim() || defaultName(i));
+}
+
+// Siblings
+function renderSiblings() {
+  const names = getNames();
+  document.getElementById('siblings-list').innerHTML = siblingPairs.map((pair,pi) => `
+    <div class="sibling-pair">
+      <select onchange="siblingPairs[${pi}][0]=this.value">
+        ${names.map(n=>`<option${n===pair[0]?' selected':''}>${n}</option>`).join('')}
+      </select>
+      <span>&amp;</span>
+      <select onchange="siblingPairs[${pi}][1]=this.value">
+        ${names.map(n=>`<option${n===pair[1]?' selected':''}>${n}</option>`).join('')}
+      </select>
+      <button class="rm" onclick="siblingPairs.splice(${pi},1);renderSiblings()">&#215;</button>
+    </div>`).join('');
+}
+function addSiblingPair() {
+  const names = getNames();
+  if (names.length >= 2) { siblingPairs.push([names[0], names[1]]); renderSiblings(); }
+}
+
+// Calendar
+function prevMonth() { calMonth--; if(calMonth<0){calMonth=11;calYear--;} renderCal(); }
+function nextMonth() { calMonth++; if(calMonth>11){calMonth=0;calYear++;} renderCal(); }
+function renderCal() {
+  const months=["January","February","March","April","May","June","July","August","September","October","November","December"];
+  document.getElementById('cal-title').textContent=`${months[calMonth]} ${calYear}`;
+  const grid=document.getElementById('cal-grid');
+  const days=['Su','Mo','Tu','We','Th','Fr','Sa'];
+  let html=days.map(d=>`<div class="cal-hdr">${d}</div>`).join('');
+  const first=new Date(calYear,calMonth,1).getDay();
+  const dim=new Date(calYear,calMonth+1,0).getDate();
+  for(let i=0;i<first;i++) html+=`<div class="cal-day empty"></div>`;
+  for(let d=1;d<=dim;d++){
+    const key=`${calYear}-${String(calMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    html+=`<div class="cal-day${holidays.has(key)?' holiday':''}" onclick="toggleHoliday('${key}')">${d}</div>`;
+  }
+  grid.innerHTML=html;
+  renderHolidayTags();
+}
+function toggleHoliday(key){ holidays.has(key)?holidays.delete(key):holidays.add(key); renderCal(); }
+function renderHolidayTags(){
+  document.getElementById('holiday-list').innerHTML=[...holidays].sort().map(h=>
+    `<span class="tag">${h}<button onclick="holidays.delete('${h}');renderCal()">&#215;</button></span>`).join('');
+}
+
+// Meeting days
+function buildMeetingDays(startStr, endStr, clubDay, holidaySet) {
+  const dayNum = clubDay === 'sat' ? 6 : 0;
+  const out = [], end = parseLocalDate(endStr), cur = parseLocalDate(startStr);
+  while (cur <= end) {
+    if (cur.getDay() === dayNum) {
+      const key = formatDate(cur);
+      if (!holidaySet.has(key)) out.push(key);
+    }
+    cur.setDate(cur.getDate()+1);
+  }
+  return out;
+}
+
+// Quota
+function quotaFor(totalSlots, people, seed) {
+  const n=people.length, base=Math.floor(totalSlots/n), rem=totalSlots%n;
+  const q={}; people.forEach(p=>q[p]=base);
+  const shuffled=[...people]; let s=seed;
+  for(let i=shuffled.length-1;i>0;i--){s=(s*1664525+1013904223)&0xffffffff;const j=Math.abs(s)%(i+1);[shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]];}
+  shuffled.slice(0,rem).forEach(p=>q[p]++);
+  return q;
+}
+
+// Main scheduler
+function generate() {
+  const errEl = document.getElementById('error');
+  errEl.style.display = 'none';
+  const clubDay = document.getElementById('club-day').value;
+  const startStr = document.getElementById('start-date').value;
+  const endStr = document.getElementById('end-date').value;
+  const spSlots = parseInt(document.getElementById('speaker-slots').value);
+  const evSlots = parseInt(document.getElementById('evaluator-slots').value);
+  const names = getNames();
+  const minPeople = spSlots + evSlots + roles.length + 1;
+
+  if (!startStr||!endStr) { showError('Please set start and end dates.'); return; }
+  if (names.length < minPeople) { showError(`Need at least ${minPeople} members (speaker + evaluator slots + roles + 1). You have ${names.length}.`); return; }
+
+  const meetings = buildMeetingDays(startStr, endStr, clubDay, holidays);
+  if (!meetings.length) { showError('No meetings found. Check dates, club day, and holidays.'); return; }
+
+  const weeks = meetings.length;
+  const cats = ['Speaker','Evaluator',...roles];
+  const catCounts = {}; names.forEach(p=>{catCounts[p]={};cats.forEach(c=>catCounts[p][c]=0);});
+  const totalCounts = {}; names.forEach(p=>totalCounts[p]=0);
+
+  const remain = {};
+  remain['Speaker'] = quotaFor(spSlots*weeks, names, weeks);
+  remain['Evaluator'] = quotaFor(evSlots*weeks, names, weeks+1);
+  roles.forEach((r,i) => remain[r] = quotaFor(weeks, names, weeks+2+i));
+
+  const cooccur = {Speaker:{},Evaluator:{}};
+  names.forEach(p=>{cooccur.Speaker[p]={};cooccur.Evaluator[p]={};names.forEach(q=>{cooccur.Speaker[p][q]=0;cooccur.Evaluator[p][q]=0;});});
+
+  const siblingLookup = {}; names.forEach(p=>siblingLookup[p]=new Set());
+  siblingPairs.forEach(([a,b])=>{if(a&&b&&a!==b){siblingLookup[a]?.add(b);siblingLookup[b]?.add(a);}});
+
+  const offsets = {Speaker:0,Evaluator:5%names.length,Toastmaster:2%names.length,'Table Topics Master':4%names.length,'General Evaluator':7%names.length,Grammarian:9%names.length,'Ah-Counter':11%names.length,Timer:13%names.length};
+  const tiebreak = {};
+  cats.forEach(c=>{const off=offsets[c]||0;tiebreak[c]=[...names.slice(off),...names.slice(0,off)];});
+
+  const allRoles = [];
+  for(let i=0;i<spSlots;i++) allRoles.push(`Speaker-${i+1}`);
+  for(let i=0;i<evSlots;i++) allRoles.push(`Evaluator-${i+1}`);
+  roles.forEach(r=>allRoles.push(r));
+  const schedule = {}; allRoles.forEach(r=>schedule[r]={});
+
+  function fairPool(cat, pool) {
+    let p2=pool.filter(p=>remain[cat][p]>0);
+    if(!p2.length) p2=pool;
+    const minC=Math.min(...p2.map(p=>catCounts[p][cat]));
+    p2=p2.filter(p=>catCounts[p][cat]===minC);
+    const minT=Math.min(...p2.map(p=>totalCounts[p]));
+    return p2.filter(p=>totalCounts[p]===minT);
+  }
+  function pickOne(cat, unavail, prefer) {
+    let pool=prefer?[...prefer]:names.filter(p=>!unavail.has(p));
+    if(!pool.length) pool=names.filter(p=>!unavail.has(p));
+    if(!pool.length) pool=[...names];
+    const winners=fairPool(cat,pool);
+    const dq=tiebreak[cat];
+    for(let i=0;i<dq.length;i++){const c=dq[i];if(winners.includes(c)){dq.splice(i,1);dq.push(c);return c;}}
+    return winners[0];
+  }
+  function pickGroup(cat, k, unavail) {
+    const picked=[];
+    picked.push(pickOne(cat,unavail,null)); unavail.add(picked[0]);
+    while(picked.length<k){
+      let base=new Set(names.filter(p=>!unavail.has(p)));
+      const bq=new Set([...base].filter(p=>remain[cat][p]>0));
+      if(bq.size) base=bq;
+      if(cat==='Speaker'){
+        const block=new Set();
+        picked.forEach(pp=>(siblingLookup[pp]||new Set()).forEach(s=>block.add(s)));
+        const ns=new Set([...base].filter(p=>!block.has(p)));
+        if(ns.size) base=ns;
+      }
+      if(cooccur[cat]){
+        const scores={};[...base].forEach(p=>scores[p]=picked.reduce((s,q)=>s+(cooccur[cat][q]?.[p]||0),0));
+        const minSc=Math.min(...Object.values(scores));
+        base=new Set([...base].filter(p=>scores[p]===minSc));
+      }
+      const nxt=pickOne(cat,unavail,base); picked.push(nxt); unavail.add(nxt);
+    }
+    return picked;
+  }
+
+  meetings.forEach((day,wi)=>{
+    const assigned=new Set();
+    const spP=pickGroup('Speaker',spSlots,assigned);
+    const spL=Array.from({length:spSlots},(_,i)=>`Speaker-${i+1}`);
+    const sh=wi%spL.length;
+    [...spL.slice(sh),...spL.slice(0,sh)].forEach((rn,i)=>{schedule[rn][day]=spP[i];catCounts[spP[i]]['Speaker']++;totalCounts[spP[i]]++;remain['Speaker'][spP[i]]--;assigned.add(spP[i]);});
+    for(let i=0;i<spP.length;i++) for(let j=i+1;j<spP.length;j++){cooccur.Speaker[spP[i]][spP[j]]++;cooccur.Speaker[spP[j]][spP[i]]++;}
+    const evP=pickGroup('Evaluator',evSlots,assigned);
+    const evL=Array.from({length:evSlots},(_,i)=>`Evaluator-${i+1}`);
+    const sh2=wi%evL.length;
+    [...evL.slice(sh2),...evL.slice(0,sh2)].forEach((rn,i)=>{schedule[rn][day]=evP[i];catCounts[evP[i]]['Evaluator']++;totalCounts[evP[i]]++;remain['Evaluator'][evP[i]]--;assigned.add(evP[i]);});
+    for(let i=0;i<evP.length;i++) for(let j=i+1;j<evP.length;j++){cooccur.Evaluator[evP[i]][evP[j]]++;cooccur.Evaluator[evP[j]][evP[i]]++;}
+    roles.forEach(r=>{const p=pickOne(r,assigned,null);schedule[r][day]=p;catCounts[p][r]++;totalCounts[p]++;remain[r][p]--;assigned.add(p);});
+  });
+
+  lastScheduleData = {schedule, meetings, allRoles, names, cats, catCounts, totalCounts};
+  renderOutput();
+}
+
+function showError(msg) {
+  const el = document.getElementById('error');
+  el.textContent = msg; el.style.display = 'block';
+}
+
+function renderOutput() {
+  const {schedule, meetings, allRoles, names, cats, catCounts, totalCounts} = lastScheduleData;
+  const totalSlots = allRoles.length * meetings.length;
+  const firstDate = parseLocalDate(meetings[0]);
+  const dayNames = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+
+  document.getElementById('stats').innerHTML = `
+    <div class="stat"><div class="stat-label">Meetings</div><div class="stat-val">${meetings.length}</div></div>
+    <div class="stat"><div class="stat-label">First meeting</div><div class="stat-val" style="font-size:15px">${meetings[0]}</div><div class="stat-sub">${dayNames[firstDate.getDay()]}</div></div>
+    <div class="stat"><div class="stat-label">Avg roles per member</div><div class="stat-val">${(totalSlots/names.length).toFixed(1)}</div></div>`;
+
+  // Schedule table
+  let tbl = `<table><tr><th>Role</th>${meetings.map(d=>`<th>${d.slice(5)}</th>`).join('')}</tr>`;
+  allRoles.forEach(r => { tbl += `<tr><td>${r}</td>${meetings.map(d=>`<td>${schedule[r][d]||''}</td>`).join('')}</tr>`; });
+  tbl += '</table>';
+  document.getElementById('sched-table').innerHTML = tbl;
+
+  // Counts table
+  let ctbl = `<table><tr><th>Member</th>${cats.map(c=>`<th>${c}</th>`).join('')}<th>Total</th></tr>`;
+  names.forEach(p => { ctbl += `<tr><td>${p}</td>${cats.map(c=>`<td>${catCounts[p][c]||0}</td>`).join('')}<td><strong>${totalCounts[p]}</strong></td></tr>`; });
+  ctbl += '</table>';
+  document.getElementById('counts-table').innerHTML = ctbl;
+
+  document.getElementById('output').style.display = 'block';
+  document.getElementById('output').scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+function downloadCSV(type) {
+  const {schedule, meetings, allRoles, names, cats, catCounts, totalCounts} = lastScheduleData;
+  let csv = '';
+  if (type === 'schedule') {
+    csv = 'Role,' + meetings.join(',') + '\n' + allRoles.map(r => r + ',' + meetings.map(d => schedule[r][d]||'').join(',')).join('\n');
+  } else {
+    csv = 'Member,' + cats.join(',') + ',Total\n' + names.map(p => p + ',' + cats.map(c => catCounts[p][c]||0).join(',') + ',' + totalCounts[p]).join('\n');
+  }
+  const blob = new Blob([csv], {type:'text/csv'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = type === 'schedule' ? 'gavel_schedule.csv' : 'gavel_counts.csv';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(a.href);
+}
+
+// Init
+renderRoles();
+updateNames();
+renderCal();
+</script>
+</body>
+</html>
